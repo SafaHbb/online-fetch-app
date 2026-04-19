@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+scikit-learn
+pandas
+numpy
+duckdb
+requests
+apscheduler
+jinja2

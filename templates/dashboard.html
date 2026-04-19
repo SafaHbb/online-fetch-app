@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Volcore Live Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 { color: #38bdf8; margin-bottom: 5px; }
+        .subtitle { color: #94a3b8; margin-bottom: 30px; }
+        .cards {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        .card {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 20px 30px;
+            min-width: 160px;
+        }
+        .card .label { color: #94a3b8; font-size: 13px; margin-bottom: 6px; }
+        .card .value { font-size: 28px; font-weight: bold; color: #38bdf8; }
+        .card .unit { font-size: 13px; color: #64748b; }
+        .chart-box {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .updated { color: #64748b; font-size: 12px; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<h1>⚡ Volcore Price Prediction Dashboard</h1>
+<p class="subtitle">Live electricity price forecast — Manchester grid conditions</p>
+
+<div class="cards">
+    <div class="card">
+        <div class="label">Latest Prediction</div>
+        <div class="value" id="price">—</div>
+        <div class="unit">£/MWh</div>
+    </div>
+    <div class="card">
+        <div class="label">Temperature</div>
+        <div class="value" id="temp">—</div>
+        <div class="unit">°C</div>
+    </div>
+    <div class="card">
+        <div class="label">Wind Speed</div>
+        <div class="value" id="wind">—</div>
+        <div class="unit">m/s</div>
+    </div>
+    <div class="card">
+        <div class="label">Hour</div>
+        <div class="value" id="hour">—</div>
+        <div class="unit">:00</div>
+    </div>
+    <div class="card">
+        <div class="label">Total Predictions</div>
+        <div class="value" id="total">—</div>
+        <div class="unit">logged</div>
+    </div>
+</div>
+
+<div class="chart-box">
+    <canvas id="priceChart" height="100"></canvas>
+</div>
+
+<p class="updated" id="updated">Loading...</p>
+
+<script>
+    let chart = null;
+
+    async function fetchLatest() {
+        const r = await fetch("/latest");
+        const d = await r.json();
+        document.getElementById("price").textContent = d.predicted_price;
+        document.getElementById("temp").textContent = d.temperature;
+        document.getElementById("wind").textContent = d.wind_speed;
+        document.getElementById("hour").textContent = d.hour_of_day;
+        document.getElementById("updated").textContent =
+            "Last updated: " + new Date().toLocaleTimeString();
+    }
+
+    async function fetchHistory() {
+        const r = await fetch("/history");
+        const data = await r.json();
+        const reversed = [...data].reverse();
+
+        document.getElementById("total").textContent = data.length;
+
+        const labels = reversed.map(d => d.timestamp.slice(11, 16));
+        const prices = reversed.map(d => d.predicted_price);
+
+        if (chart) {
+            chart.data.labels = labels;
+            chart.data.datasets[0].data = prices;
+            chart.update();
+        } else {
+            const ctx = document.getElementById("priceChart").getContext("2d");
+            chart = new Chart(ctx, {
+                type: "line",
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: "Predicted Price (£/MWh)",
+                        data: prices,
+                        borderColor: "#38bdf8",
+                        backgroundColor: "rgba(56,189,248,0.1)",
+                        borderWidth: 2,
+                        pointRadius: 4,
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { labels: { color: "#e2e8f0" } }
+                    },
+                    scales: {
+                        x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+                        y: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } }
+                    }
+                }
+            });
+        }
+    }
+
+    async function refresh() {
+        await fetchLatest();
+        await fetchHistory();
+    }
+
+    refresh();
+    setInterval(refresh, 30000); // refresh every 30 seconds
+</script>
+
+</body>
+</html>
